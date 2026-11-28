@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Node / Next.js
+node_modules/
+.next/
+# 執行時產生
+logs/
+tools/
+certs/
+received_images/
+apps/server/.venv/
+# 執行檔與個人匯出檔
+*.exe
+*.pptx
+*.docx
+*.pdf
+*.url
+.env*

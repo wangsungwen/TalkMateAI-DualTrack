@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalkMateAI 課堂主機｜掃 QR Code 與 AI 人物對話</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#2a313c;--ink:#e6edf3;--mute:#8b949e;--acc:#38bdf8;--ok:#3fb950;--warn:#d29922;--bad:#f85149}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--line)}
+  header h1{font-size:22px;margin:0;letter-spacing:.5px}
+  header h1 span{color:var(--acc)}
+  header nav a{color:var(--mute);margin-left:18px;text-decoration:none;font-size:14px}
+  header nav a:hover{color:var(--ink)}
+  main{display:grid;grid-template-columns:minmax(420px,1fr) 1.25fr;gap:28px;padding:28px 32px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+  .qrwrap{display:flex;flex-direction:column;align-items:center;text-align:center}
+  #qr{width:min(42vh,420px);height:min(42vh,420px);background:#fff;border-radius:12px;padding:10px}
+  #url{font-family:Consolas,monospace;font-size:22px;margin:16px 0 6px;word-break:break-all;color:var(--acc)}
+  .hint{color:var(--mute);font-size:14px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;margin:6px 4px 0}
+  .b-ok{background:#12381e;color:var(--ok)}.b-warn{background:#3a2c0b;color:var(--warn)}.b-bad{background:#3d1214;color:var(--bad)}
+  select,input,button{background:#0d1117;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+  button{cursor:pointer}button:hover{border-color:var(--acc)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:16px}.row>*{flex:1;min-width:0}#cands{flex:1 1 100%}
+  ol.steps{margin:18px 0 0;padding-left:22px;text-align:left;line-height:1.9;font-size:16px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+  .stat{background:#0d1117;border:1px solid var(--line);border-radius:12px;padding:14px}
+  .stat b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+  .stat small{color:var(--mute)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;max-height:52vh;overflow:auto}
+  .stu{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0d1117;position:relative}
+  .stu .n{font-weight:700;font-size:16px}
+  .stu .m{color:var(--mute);font-size:12px;margin-top:3px}
+  .stu .t{font-size:12px;margin-top:6px;color:#c9d1d9}
+  .stu .x{position:absolute;top:6px;right:8px;border:none;background:none;color:var(--mute);padding:0;font-size:14px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .s-idle{background:var(--ok)}.s-queued{background:var(--warn)}.s-thinking,.s-speaking{background:var(--acc);animation:p 1s infinite}
+  @keyframes p{50%{opacity:.3}}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .empty{color:var(--mute);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+  footer{color:var(--mute);font-size:12px;text-align:center;padding:10px}
+  @media(max-width:1000px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎭 TalkMate<span>AI</span> 課堂主機</h1>
+  <nav><a href="/learn" target="_blank">📘 互動學習平台</a><a href="/" target="_blank">🧑‍🎓 開啟學生頁（測試）</a></nav>
+</header>
+<main>
+  <section class="card qrwrap">
+    <img id="qr" alt="QR Code">
+    <div id="url">偵測連線網址中…</div>
+    <div id="badges"></div>
+    <div class="row">
+      <select id="cands"></select>
+      <input id="custom" placeholder="或貼上自訂網址 https://…">
+      <button id="apply" style="flex:.35">套用</button>
+    </div>
+    <ol class="steps">
+      <li>手機打開<b>相機</b>，掃描上方 QR Code</li>
+      <li>輸入你的<b>暱稱</b>，按「加入」</li>
+      <li>允許瀏覽器使用<b>麥克風</b>（請勿從 LINE 內建瀏覽器開啟）</li>
+      <li><b>戴上耳機</b>，按下開始，對 AI 人物說話 🎧</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><small>在線學生</small><b id="s-online">0</b></div>
+      <div class="stat"><small>排隊中</small><b id="s-queue">0</b></div>
+      <div class="stat"><small>平均回應（秒）</small><b id="s-lat">–</b></div>
+      <div class="stat"><small>累計對話輪數</small><b id="s-turns">0</b></div>
+    </div>
+    <div class="toolbar">
+      <strong>學生連線狀態</strong>
+      <label class="hint"><input type="checkbox" id="showText"> 顯示學生最後一句話（投影前請注意隱私）</label>
+    </div>
+    <div id="students" class="grid"></div>
+    <p class="hint" id="cap"></p>
+  </section>
+</main>
+<footer>TalkMateAI Classroom Edition · 大同大學 通識「人工智能導論」 · 王頌文</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token');
+const q = token ? `token=${encodeURIComponent(token)}` : '';
+let current = sessionStorage.getItem('tm_host_url') || '';
+let userPicked = !!current;
+
+function setUrl(u) {
+  current = u.replace(/\/$/, '');
+  $('url').textContent = current;
+  $('qr').src = `/qr.svg?url=${encodeURIComponent(current + '/')}`;
+  const b = [];
+  if (current.startsWith('https://')) b.push('<span class="badge b-ok">HTTPS ✓ 手機可開麥克風</span>');
+  else b.push('<span class="badge b-bad">HTTP ✗ 手機瀏覽器會封鎖麥克風</span>');
+  if (/trycloudflare|ngrok/.test(current)) b.push('<span class="badge b-ok">公網通道：任何網路都能連</span>');
+  else if (/^https?:\/\/(10|172|192)\./.test(current)) b.push('<span class="badge b-warn">區網：手機需連同一個 Wi-Fi</span>');
+  if (/^https:\/\/(10|172|192)\./.test(current)) b.push('<span class="badge b-warn">自簽憑證：學生需按「進階→繼續前往」</span>');
+  $('badges').innerHTML = b.join('');
+}
+
+async function loadInfo() {
+  const r = await fetch(`/api/classroom/info?${q}`);
+  const info = await r.json();
+  const sel = $('cands');
+  const prev = sel.value;
+  sel.innerHTML = info.candidates.map(c => `<option value="${c.url}">${c.label}｜${c.url}</option>`).join('')
+    + `<option value="${location.origin}">目前瀏覽器網址｜${location.origin}</option>`;
+  if (prev) sel.value = prev;
+  // 自動選擇：手動指定 > 公網通道 > 區網
+  if (!userPicked) {
+    const best = info.candidates[0];
+    if (best && best.url !== current) setUrl(best.url);
+    if (best) sel.value = best.url;
+  }
+  $('cap').textContent = `上限 ${info.max_students} 人；主機同時推理 ${info.max_concurrent} 位，其餘自動排隊。`;
+}
+
+$('cands').onchange = () => { userPicked = true; sessionStorage.setItem('tm_host_url', $('cands').value); setUrl($('cands').value); };
+$('apply').onclick = () => {
+  const v = $('custom').value.trim();
+  if (!/^https?:\/\//.test(v)) return alert('網址需以 http:// 或 https:// 開頭');
+  userPicked = true; sessionStorage.setItem('tm_host_url', v); setUrl(v);
+};
+
+const stateLabel = { idle: '待命', queued: '排隊中', thinking: '聆聽/思考', speaking: '回答中' };
+function fmt(sec) { return sec < 60 ? `${sec} 秒` : `${Math.floor(sec / 60)} 分`; }
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+async function loadStudents() {
+  try {
+    const r = await fetch(`/api/classroom/students?show_text=${$('showText').checked ? 1 : 0}&${q}`);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    $('s-online').textContent = d.online;
+    $('s-queue').textContent = d.queue;
+    $('s-lat').textContent = d.avg_latency ?? '–';
+    $('s-turns').textContent = d.total_turns;
+    $('students').innerHTML = d.students.length ? d.students.map(s => `
+      <div class="stu">
+        <button class="x" title="中斷此學生連線" onclick="kick('${esc(s.client_id)}')">✕</button>
+        <div class="n"><span class="dot s-${s.state}"></span>${esc(s.nickname)}</div>
+        <div class="m">${stateLabel[s.state] || s.state} · 對話 ${s.turns} 輪 · 在線 ${fmt(s.online_sec)}${s.vision_on ? ' · 📷' : ''}</div>
+        ${s.last_text ? `<div class="t">「${esc(s.last_text)}」</div>` : ''}
+      </div>`).join('') : '<div class="empty">還沒有學生加入。請同學掃描左側 QR Code 🙌</div>';
+  } catch (e) {
+    $('students').innerHTML = '<div class="empty">無法讀取學生狀態（伺服器是否仍在執行？）</div>';
+  }
+}
+async function kick(id) { if (confirm('確定中斷這位學生的連線？')) await fetch(`/api/classroom/kick/${id}?${q}`, { method: 'POST' }); }
+
+if (current) setUrl(current);
+loadInfo(); loadStudents();
+setInterval(loadInfo, 5000);      // 通道網址可能晚幾秒才出現
+setInterval(loadStudents, 2000);
+</script>
+</body>
+</html>

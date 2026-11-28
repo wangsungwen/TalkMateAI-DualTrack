@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的 AI 伴侶｜用手機掃描連線</title>
+<style>
+  :root{--bg:#F6F3EC;--card:#FFFDF8;--ink:#1F2328;--mute:#6B6F76;--line:#E2DCCF;--teal:#0F766E;--amber:#B45309;--red:#B91C1C}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+  header{padding:22px 32px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  header h1{margin:0;font-size:24px}
+  header a{color:var(--teal);margin-left:16px;font-size:15px}
+  main{max-width:1100px;margin:0 auto;padding:28px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px}
+  .qr{display:flex;flex-direction:column;align-items:center;text-align:center}
+  #qr{width:min(360px,80vw);height:min(360px,80vw);background:#fff;border-radius:12px;padding:8px;border:1px solid var(--line)}
+  #url{font-family:Consolas,monospace;color:var(--teal);font-size:17px;margin:14px 0 6px;word-break:break-all}
+  .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:14px;margin:4px}
+  .ok{background:#D9F2EE;color:var(--teal)}.warn{background:#FCEBD5;color:var(--amber)}.bad{background:#FDE8E8;color:var(--red)}
+  select{width:100%;margin-top:14px;padding:9px;border-radius:9px;border:1px solid var(--line);font-size:15px;background:#fff}
+  h2{font-size:20px;margin:0 0 10px}
+  ol{margin:0;padding-left:22px;line-height:2}
+  #status{font-size:22px;font-weight:700;margin:6px 0 4px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle;background:#C9C3B6}
+  .dot.on{background:var(--teal)}.dot.busy{background:var(--amber);animation:p 1s infinite}
+  @keyframes p{50%{opacity:.35}}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:15px;color:var(--mute);margin-top:12px}
+  .kv b{color:var(--ink);font-weight:500}
+  .tip{font-size:15px;color:var(--mute);margin-top:10px}
+  footer{text-align:center;color:var(--mute);font-size:13px;padding:16px}
+  @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>🎭 我的 AI 伴侶</h1><nav><a href="/learn" target="_blank">原理教材</a><a href="/" target="_blank">在電腦上開啟</a></nav></header>
+<main>
+  <section class="card qr">
+    <img id="qr" alt="給手機掃描的 QR Code">
+    <div id="url">正在找連線網址…</div>
+    <div id="badges"></div>
+    <select id="cands" aria-label="切換連線網址"></select>
+    <p class="tip">預設使用公網通道（手機用 4G 也能連）。在家可改選「區網直連」。</p>
+  </section>
+  <section style="display:flex;flex-direction:column;gap:20px">
+    <div class="card">
+      <h2>我的手機連線狀態</h2>
+      <div id="status"><span class="dot" id="dot"></span><span id="stxt">等待手機掃描…</span></div>
+      <div class="kv">
+        <span>運算裝置</span><b id="dev">–</b>
+        <span>大腦模型</span><b id="llm">–</b>
+        <span>對話輪數</span><b id="turns">0</b>
+        <span>平均回應</span><b id="lat">–</b>
+      </div>
+    </div>
+    <div class="card">
+      <h2>四個步驟</h2>
+      <ol>
+        <li>用<b>手機相機</b>掃描左邊的 QR Code</li>
+        <li>輸入暱稱，按「加入」</li>
+        <li>允許使用<b>麥克風</b>（不要從 LINE 開啟）</li>
+        <li><b>戴上耳機</b>，對 AI 人物說「你好」</li>
+      </ol>
+      <p class="tip">對話只在你自己的電腦上處理，關掉黑色視窗就全部結束。</p>
+    </div>
+  </section>
+</main>
+<footer>TalkMateAI 個人版 · 人工智能導論 · 王頌文</footer>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let current = '', picked = false;
+  function setUrl(u) {
+    current = u.replace(/\/$/, '');
+    $('url').textContent = current;
+    $('qr').src = '/qr.svg?url=' + encodeURIComponent(current + '/');
+    const b = [];
+    b.push(current.startsWith('https://') ? '<span class="badge ok">HTTPS：手機可用麥克風</span>' : '<span class="badge bad">HTTP：手機會封鎖麥克風</span>');
+    if (/trycloudflare|ngrok/.test(current)) b.push('<span class="badge ok">公網通道：任何網路都能連</span>');
+    else if (/^https?:\/\/(10|172|192)\./.test(current)) b.push('<span class="badge warn">區網：手機要連同一個 Wi-Fi</span>');
+    if (/^https:\/\/(10|172|192)\./.test(current)) b.push('<span class="badge warn">第一次要按「進階 → 繼續前往」</span>');
+    $('badges').innerHTML = b.join('');
+  }
+  async function loadInfo() {
+    try {
+      const info = await (await fetch('/api/classroom/info')).json();
+      const sel = $('cands'), prev = sel.value;
+      sel.innerHTML = info.candidates.map(c => `<option value="${c.url}">${c.label}｜${c.url}</option>`).join('');
+      if (picked && prev) sel.value = prev;
+      if (!picked && info.candidates[0] && info.candidates[0].url !== current) { setUrl(info.candidates[0].url); sel.value = info.candidates[0].url; }
+    } catch (e) {}
+  }
+  const stateText = { idle: '已連線，等你說話', queued: '排隊中', thinking: 'AI 正在聽、正在想…', speaking: 'AI 正在回答…' };
+  async function loadStatus() {
+    try {
+      const d = await (await fetch('/api/classroom/students')).json();
+      const s = d.students[0];
+      if (!s) { $('dot').className = 'dot'; $('stxt').textContent = '等待手機掃描…'; $('turns').textContent = '0'; }
+      else {
+        $('dot').className = 'dot ' + (s.state === 'idle' ? 'on' : 'busy');
+        $('stxt').textContent = s.nickname + '：' + (stateText[s.state] || s.state);
+        $('turns').textContent = s.turns;
+        $('lat').textContent = s.avg_latency ? s.avg_latency + ' 秒' : '–';
+      }
+    } catch (e) { $('stxt').textContent = '讀不到狀態（伺服器還在執行嗎？）'; }
+  }
+  async function loadHealth() {
+    try { const h = await (await fetch('/healthz')).json(); $('dev').textContent = h.device === 'cuda' ? 'NVIDIA 顯示卡（快）' : 'CPU（較慢）'; $('llm').textContent = h.llm || '–'; } catch (e) {}
+  }
+  $('cands').onchange = () => { picked = true; setUrl($('cands').value); };
+  loadInfo(); loadStatus(); loadHealth();
+  setInterval(loadInfo, 5000);
+  setInterval(loadStatus, 2000);
+}
+</script>
+</body>
+</html>

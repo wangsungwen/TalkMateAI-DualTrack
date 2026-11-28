@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalkMateAI 課堂互動平台｜掃碼與 AI 人物對話的原理與實作</title>
+<style>
+:root{
+  --paper:#f6f3ec; --card:#fffdf8; --ink:#1f2328; --mute:#6b6f76; --line:#e2dccf;
+  --teal:#0f766e; --teal-2:#14b8a6; --amber:#b45309; --amber-2:#f59e0b; --red:#b91c1c; --blue:#1d4ed8;
+  --mono:Consolas,"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+a{color:var(--teal)}
+.layout{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;padding:28px 18px;border-right:1px solid var(--line);background:#efeadf;overflow:auto}
+aside .brand{font-weight:800;font-size:19px;line-height:1.3;margin-bottom:4px}
+aside .brand em{font-style:normal;color:var(--teal)}
+aside .by{color:var(--mute);font-size:12px;margin-bottom:22px}
+aside nav a{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+aside nav a:hover,aside nav a.on{background:var(--card)}
+aside nav a b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:12px}
+aside .prog{margin-top:22px;font-size:13px;color:var(--mute)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .4s}
+main{min-width:0;padding:40px clamp(18px,5vw,64px) 80px;max-width:1080px}
+section{margin-bottom:72px;scroll-margin-top:20px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--amber);text-transform:uppercase}
+h1{font-size:clamp(26px,4vw,42px);overflow-wrap:anywhere;line-height:1.25;margin:6px 0 12px}
+h2{font-size:28px;margin:4px 0 10px}
+h3{font-size:19px;margin:22px 0 6px}
+.lead{font-size:18px;color:#3b3f45;max-width:760px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:16px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+code,kbd{font-family:var(--mono);font-size:.9em;background:#efeadf;padding:1px 6px;border-radius:5px}
+pre{font-family:var(--mono);font-size:13.5px;line-height:1.6;background:#1f2328;color:#e6edf3;padding:14px 16px;border-radius:10px;overflow:auto;margin:10px 0;position:relative}
+pre .copy{position:absolute;top:8px;right:8px;background:#30363d;color:#e6edf3;border:none;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer}
+button.btn{background:var(--ink);color:var(--paper);border:none;border-radius:9px;padding:9px 16px;font-size:15px;cursor:pointer}
+button.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+button.btn:disabled{opacity:.4;cursor:default}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;margin-right:6px;background:#efeadf}
+.ok{color:var(--teal)} .no{color:var(--red)} .mid{color:var(--amber)}
+/* 架構圖 */
+#arch{width:100%;height:auto}
+#arch .node{cursor:pointer}
+#arch .node rect{fill:var(--card);stroke:var(--ink);stroke-width:1.6;transition:fill .2s}
+#arch .node:hover rect,#arch .node.sel rect{fill:#d9f2ee}
+#arch text{font-family:inherit;fill:var(--ink)}
+#arch .lbl{font-size:15px;font-weight:700}
+#arch .sub{font-size:12px;fill:var(--mute)}
+#arch .wire{stroke:var(--ink);stroke-width:1.6;fill:none}
+#arch .flow{stroke:var(--teal-2);stroke-width:3;fill:none;stroke-dasharray:6 10;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-32}}
+#archInfo{min-height:96px}
+/* 模式比較 */
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.modes button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;cursor:pointer;font-size:14px}
+.modes button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+th{width:34%;color:var(--mute);font-weight:500}
+/* QR */
+#qrBox{width:220px;height:220px;background:#fff;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;padding:8px}
+#qrBox svg,#qrBox img{width:100%;height:100%}
+input[type=text],select{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:15px}
+/* 旅程 */
+.journey{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:14px 0}
+.journey div{font-size:12.5px;text-align:center;padding:10px 4px;border-radius:9px;background:#efeadf;color:var(--mute);transition:.3s;line-height:1.35}
+.journey div.done{background:#d9f2ee;color:var(--teal)}
+.journey div.now{background:var(--teal);color:#fff;transform:translateY(-3px)}
+/* 試算 */
+.sl{margin:12px 0}
+.sl label{display:flex;justify-content:space-between;font-size:15px}
+.sl output{font-family:var(--mono);font-weight:700}
+input[type=range]{width:100%;accent-color:var(--teal)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kpi div{background:#efeadf;border-radius:12px;padding:14px}
+.kpi b{display:block;font-size:28px;font-family:var(--mono)}
+.kpi small{color:var(--mute)}
+#queueViz{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px;min-height:30px}
+#queueViz span{width:22px;height:22px;border-radius:5px;background:var(--line)}
+#queueViz span.srv{background:var(--teal)} #queueViz span.wait{background:var(--amber-2)}
+/* 步驟 */
+.step{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:16px 0;border-bottom:1px dashed var(--line)}
+.step input{width:22px;height:22px;accent-color:var(--teal);margin-top:4px}
+.step.done h3{text-decoration:line-through;color:var(--mute)}
+.step h3{margin:0 0 4px}
+/* 除錯、測驗 */
+.sym{display:flex;flex-direction:column;gap:6px}
+.sym button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;cursor:pointer;font-size:15px}
+.sym button.on{border-color:var(--teal);background:#d9f2ee}
+.q{margin:18px 0}
+.q .opts{display:grid;gap:6px;margin-top:6px}
+.q .opts button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 12px;cursor:pointer;font-size:15px}
+.q .opts button.right{border-color:var(--teal);background:#d9f2ee}
+.q .opts button.wrong{border-color:var(--red);background:#fde8e8}
+.q .why{font-size:14px;color:#3b3f45;margin-top:6px;display:none}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.qrcard{grid-template-columns:1fr!important}aside nav a{font-size:13px;padding:5px 8px}aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}aside nav{display:flex;flex-wrap:wrap}.grid2,.grid3,.kpi{grid-template-columns:1fr}.journey{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="brand">TalkMate<em>AI</em><br>課堂互動平台</div>
+  <div class="by">人工智能導論 · 王頌文</div>
+  <nav id="toc">
+    <a href="#s1"><b>1</b>全貌：發生了什麼事</a>
+    <a href="#s2"><b>2</b>連線原理：QR → HTTPS → WebSocket</a>
+    <a href="#s3"><b>3</b>QR Code 小實驗</a>
+    <a href="#s4"><b>4</b>一句話的旅程</a>
+    <a href="#s5"><b>5</b>排隊與效能試算</a>
+    <a href="#s6"><b>6</b>動手做：實作步驟</a>
+    <a href="#s7"><b>7</b>除錯診所</a>
+    <a href="#s8"><b>8</b>隨堂測驗</a>
+  </nav>
+  <div class="prog">實作進度 <span id="progTxt">0 / 8</span><div class="bar"><i id="progBar"></i></div></div>
+</aside>
+
+<main>
+<!-- ───────────── 1 ───────────── -->
+<section id="s1">
+  <div class="eyebrow">Unit 1 · Big Picture</div>
+  <h1>掃一下 QR Code，就能和老師電腦裡的 AI 人物說話</h1>
+  <p class="lead">你手機上看到的 3D 人物、聽到的聲音，其實都不是在手機上「想」出來的。手機只負責<b>收音、播放、畫人物</b>；真正的 AI（聽懂、思考、說話）全部在講台那台<b>主機</b>上運算。點下面的方塊看看每一塊在做什麼。</p>
+  <div class="card">
+    <svg id="arch" viewBox="0 0 960 330" role="img" aria-label="系統架構圖">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f2328"/></marker></defs>
+      <!-- 手機 -->
+      <g class="node" data-k="phone"><rect x="20" y="70" width="190" height="190" rx="18"/><text class="lbl" x="115" y="105" text-anchor="middle">📱 學生手機</text>
+        <text class="sub" x="115" y="135" text-anchor="middle">瀏覽器（Next.js 網頁）</text><text class="sub" x="115" y="160" text-anchor="middle">🎙 VAD 偵測說話</text><text class="sub" x="115" y="185" text-anchor="middle">🧍 TalkingHead 3D 人物</text><text class="sub" x="115" y="210" text-anchor="middle">🔊 Web Audio 播放</text></g>
+      <!-- 通道 -->
+      <g class="node" data-k="net"><rect x="270" y="110" width="170" height="110" rx="14"/><text class="lbl" x="355" y="145" text-anchor="middle">🌐 HTTPS / WSS</text><text class="sub" x="355" y="172" text-anchor="middle">Tunnel 或 區網</text><text class="sub" x="355" y="195" text-anchor="middle">WebSocket 長連線</text></g>
+      <!-- 主機 -->
+      <rect x="490" y="20" width="450" height="290" rx="18" fill="none" stroke="#1f2328" stroke-dasharray="5 5"/>
+      <text x="510" y="46" class="lbl">🖥 老師主機（FastAPI，Port 8000）</text>
+      <g class="node" data-k="cm"><rect x="510" y="62" width="410" height="48" rx="10"/><text class="lbl" x="715" y="92" text-anchor="middle">🎓 ClassroomManager：每位學生一個 Session ＋ 排隊</text></g>
+      <g class="node" data-k="stt"><rect x="510" y="140" width="124" height="80" rx="12"/><text class="lbl" x="572" y="172" text-anchor="middle">👂 Whisper</text><text class="sub" x="572" y="196" text-anchor="middle">語音 → 文字</text></g>
+      <g class="node" data-k="llm"><rect x="653" y="140" width="124" height="80" rx="12"/><text class="lbl" x="715" y="172" text-anchor="middle">🧠 Qwen2.5</text><text class="sub" x="715" y="196" text-anchor="middle">文字 → 回答</text></g>
+      <g class="node" data-k="tts"><rect x="796" y="140" width="124" height="80" rx="12"/><text class="lbl" x="858" y="172" text-anchor="middle">👄 Kokoro</text><text class="sub" x="858" y="196" text-anchor="middle">回答 → 語音</text></g>
+      <g class="node" data-k="qr"><rect x="510" y="246" width="200" height="48" rx="10"/><text class="lbl" x="610" y="276" text-anchor="middle">🔳 /host QR Code</text></g>
+      <g class="node" data-k="static"><rect x="720" y="246" width="200" height="48" rx="10"/><text class="lbl" x="820" y="276" text-anchor="middle">📦 網頁靜態檔 out/</text></g>
+      <path class="wire" d="M210 150 H270" marker-end="url(#ar)"/><path class="wire" d="M270 185 H210" marker-end="url(#ar)"/>
+      <path class="wire" d="M440 150 H490 V86 H510" marker-end="url(#ar)"/>
+      <path class="wire" d="M634 180 H653" marker-end="url(#ar)"/><path class="wire" d="M777 180 H796" marker-end="url(#ar)"/>
+      <path class="wire" d="M572 110 V140" marker-end="url(#ar)"/><path class="wire" d="M858 140 V110" marker-end="url(#ar)"/>
+      <path class="flow" d="M210 150 H270 M440 150 H490 V86 H510 M572 110 V140 M634 180 H653 M777 180 H796 M858 140 V110"/>
+    </svg>
+    <div id="archInfo" class="card" style="margin:8px 0 0;background:#efeadf;border:none">👆 點選圖中任一方塊，看它負責什麼。</div>
+  </div>
+  <div class="grid3">
+    <div class="card"><span class="tag">手機</span><h3 style="margin-top:6px">輕：只做 I/O</h3>收音、播放、畫 3D 人物。不需要安裝 App，掃碼開網頁就能用。</div>
+    <div class="card"><span class="tag">網路</span><h3 style="margin-top:6px">關鍵：HTTPS</h3>手機瀏覽器只在「安全來源」才肯打開麥克風，這是整個專案最常卡關的地方。</div>
+    <div class="card"><span class="tag">主機</span><h3 style="margin-top:6px">重：三個 AI 模型</h3>耳朵（STT）、大腦（LLM）、嘴巴（TTS），全部在地端，不需要付費 API。</div>
+  </div>
+</section>
+
+<!-- ───────────── 2 ───────────── -->
+<section id="s2">
+  <div class="eyebrow">Unit 2 · Connection</div>
+  <h2>連線原理：QR Code → HTTPS → WebSocket</h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">① QR Code 只是一段網址</h3>主機的 <code>/host</code> 頁面把「學生該連的網址」編碼成 QR Code。手機相機掃到後，就是幫你把網址打進瀏覽器——沒有任何魔法。</div>
+    <div class="card"><h3 style="margin-top:0">② 為什麼一定要 HTTPS？</h3>瀏覽器規定 <code>getUserMedia()</code>（麥克風、鏡頭）只能在 <b>Secure Context</b> 使用：<code>https://</code> 或 <code>localhost</code>。用 <code>http://192.168.x.x</code> 開，手機會直接拒絕。</div>
+    <div class="card"><h3 style="margin-top:0">③ WebSocket：一直開著的雙向管道</h3>一般網頁是「問一次、答一次」。語音對話需要主機隨時推送聲音片段，所以用 <code>wss://主機/ws/學生ID</code> 建立長連線。</div>
+    <div class="card"><h3 style="margin-top:0">④ 學生 ID：讓 30 個人不會串台</h3>每支手機第一次進來會產生 <code>stu-xxxx</code> 存在瀏覽器。主機用它區分每個人的<b>對話記憶、角色、排隊順位</b>。（舊版全班共用 <code>test-client</code>，會互相踢線！）</div>
+  </div>
+  <h3>選一種連線模式，看看差在哪裡</h3>
+  <div class="modes" id="modes"></div>
+  <div class="card" style="padding:8px 18px"><table id="modeTable"></table></div>
+</section>
+
+<!-- ───────────── 3 ───────────── -->
+<section id="s3">
+  <div class="eyebrow">Unit 3 · Hands-on</div>
+  <h2>QR Code 小實驗</h2>
+  <p>輸入任何網址，看 QR Code 怎麼變。試試看：網址變長時，格子會變多還是變少？</p>
+  <div class="card qrcard" style="display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start">
+    <div id="qrBox">…</div>
+    <div>
+      <label>網址</label>
+      <input type="text" id="qrIn" value="https://example.trycloudflare.com/">
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn ghost" data-u="http://192.168.1.23:8000/">區網 HTTP</button>
+        <button class="btn ghost" data-u="https://192.168.1.23:8000/">區網 HTTPS</button>
+        <button class="btn ghost" data-u="https://example.trycloudflare.com/">Tunnel</button>
+      </div>
+      <p id="qrMeta" style="margin-top:12px"></p>
+      <p style="font-size:14px;color:var(--mute)">小知識：三個角落的「回」字形是<b>定位圖案</b>，讓相機知道 QR Code 的方向與大小；本專案使用 <b>M 級錯誤更正</b>，約 15% 的格子被遮住或弄髒仍能讀取。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── 4 ───────────── -->
+<section id="s4">
+  <div class="eyebrow">Unit 4 · Pipeline</div>
+  <h2>一句話的旅程</h2>
+  <p>從你開口說「你好」到 AI 人物張嘴回答，資料經過 8 站。按「下一站」一步步追蹤，看每站實際傳的是什麼。</p>
+  <div class="journey" id="journey"></div>
+  <div class="card" id="jCard"></div>
+  <div style="display:flex;gap:10px"><button class="btn ghost" id="jPrev">← 上一站</button><button class="btn" id="jNext">下一站 →</button><button class="btn ghost" id="jAuto">▶ 自動播放</button></div>
+</section>
+
+<!-- ───────────── 5 ───────────── -->
+<section id="s5">
+  <div class="eyebrow">Unit 5 · Queueing</div>
+  <h2>排隊與效能試算：主機撐得住幾個人？</h2>
+  <p>AI 推理很吃運算。CPU 主機一次只能好好處理一位同學，其他人要<b>排隊</b>。拉動滑桿，估算全班的等待時間（以 M/M/c 排隊模型粗估）。</p>
+  <div class="card grid2">
+    <div>
+      <div class="sl"><label>在線學生人數 <output id="o-n"></output></label><input type="range" id="r-n" min="1" max="60" value="30"></div>
+      <div class="sl"><label>每人每分鐘說幾句 <output id="o-r"></output></label><input type="range" id="r-r" min="0.2" max="4" step="0.1" value="1"></div>
+      <div class="sl"><label>處理一句話需要（秒） <output id="o-s"></output></label><input type="range" id="r-s" min="1" max="20" step="0.5" value="8"></div>
+      <div class="sl"><label>同時推理數 MAX_CONCURRENT <output id="o-c"></output></label><input type="range" id="r-c" min="1" max="6" value="1"></div>
+      <p style="font-size:13px;color:var(--mute)">參考：筆電 CPU 約 6–12 秒／句；RTX 等級 GPU 約 1.5–3 秒／句，且可把同時推理數調到 2–4。</p>
+    </div>
+    <div>
+      <div class="kpi">
+        <div><small>主機忙碌率 ρ</small><b id="k-rho"></b></div>
+        <div><small>平均排隊（秒）</small><b id="k-wq"></b></div>
+        <div><small>說完到聽到回答</small><b id="k-w"></b></div>
+      </div>
+      <p id="k-msg" style="margin-top:14px"></p>
+      <div id="queueViz"></div>
+      <p style="font-size:13px;color:var(--mute)">🟩 正在被處理　🟧 排隊中（某一瞬間的平均人數）</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── 6 ───────────── -->
+<section id="s6">
+  <div class="eyebrow">Unit 6 · Build it</div>
+  <h2>動手做：8 個實作步驟</h2>
+  <p>完成一步就打勾，左邊進度條會跟著前進（只記在你這台瀏覽器）。</p>
+  <div id="steps"></div>
+</section>
+
+<!-- ───────────── 7 ───────────── -->
+<section id="s7">
+  <div class="eyebrow">Unit 7 · Troubleshooting</div>
+  <h2>除錯診所：遇到什麼狀況？</h2>
+  <div class="grid2">
+    <div class="sym" id="syms"></div>
+    <div class="card" id="symCard" style="margin:0">👈 選一個症狀。</div>
+  </div>
+</section>
+
+<!-- ───────────── 8 ───────────── -->
+<section id="s8">
+  <div class="eyebrow">Unit 8 · Quiz</div>
+  <h2>隨堂測驗</h2>
+  <div id="quiz"></div>
+  <p id="score" style="font-weight:700"></p>
+</section>
+
+<footer>TalkMateAI Classroom Edition 互動學習平台 · 大同大學 通識「人工智能導論」 · 王頌文<br>
+本專案模型：Whisper（OpenAI）、Qwen2.5（阿里巴巴）、Kokoro TTS、TalkingHead（met4citizen）。皆為開源模型，於地端執行。</footer>
+</main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = {get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function addCopy(root=document){root.querySelectorAll('pre').forEach(p=>{if(p.querySelector('.copy'))return;const b=document.createElement('button');b.className='copy';b.textContent='複製';b.onclick=()=>{navigator.clipboard?.writeText(p.innerText.replace(/複製$|已複製$/,'').trim());b.textContent='已複製';setTimeout(()=>b.textContent='複製',1200)};p.appendChild(b)})}
+
+/* ---------- 1. 架構圖 ---------- */
+const ARCH={
+ phone:['📱 學生手機（瀏覽器）','網頁由主機提供（Next.js 打包成靜態檔）。<b>VAD</b>（Voice Activity Detection）偵測你開始/停止說話，把這段聲音以 16 kHz、16-bit PCM 送出；收到主機回傳的語音後，用 Web Audio 播放，並依照每個字的時間戳讓 <b>TalkingHead</b> 3D 人物對嘴。'],
+ net:['🌐 HTTPS / WSS 通道','手機必須透過 HTTPS 才能開麥克風。兩種做法：<br>① <b>Cloudflare Tunnel / ngrok</b>：在主機開一條加密通道，產生 <code>https://xxx.trycloudflare.com</code>，任何網路都能連。<br>② <b>區網自簽憑證</b>：<code>https://192.168.x.x:8000</code>，手機需在同一個 Wi-Fi，且第一次要按「繼續前往」。'],
+ cm:['🎓 ClassroomManager','課堂版新增的核心。每個 <code>/ws/stu-xxxx</code> 連線對應一個 <b>StudentSession</b>（暱稱、對話記憶、角色、統計）。所有推理都要先拿到 <code>asyncio.Semaphore</code> 名額，拿不到就排隊，並即時通知手機「前面還有幾位」。'],
+ stt:['👂 Whisper（STT 語音辨識）','<code>openai/whisper-tiny</code>：把聲音轉成文字。為了避免回音造成超長錄音，最長只取 25 秒；太短或像雜訊（例如 "thank you"）的結果會被丟掉。'],
+ llm:['🧠 Qwen2.5-1.5B-Instruct（LLM 大型語言模型）','依「角色人設 + 這位學生的對話記憶 + 新問題」產生回答。用 <b>串流</b>（TextIteratorStreamer）一個字一個字吐出，湊滿一句就先送去 TTS，讓學生不用等整段想完。'],
+ tts:['👄 Kokoro（TTS 語音合成）','把回答轉成 24 kHz 語音，並附上每個字的開始/結束時間（毫秒），前端用來驅動嘴型。中文聲線 <code>zf_xiaoxiao</code>。'],
+ qr:['🔳 /host 老師儀表板','自動偵測學生該連的網址（PUBLIC_URL → Tunnel → 區網 IP），用 Python <code>qrcode</code> 套件產生 SVG QR Code；同時每 2 秒顯示在線學生、排隊人數、平均回應時間。只有在主機本機或帶 token 才能開。'],
+ static:['📦 單埠託管','FastAPI 同時提供網頁（<code>apps/client/out</code>）與 WebSocket，全部走同一個 Port 8000。好處：只要開一條通道、不會有跨網域（CORS）問題。']};
+document.querySelectorAll('#arch .node').forEach(n=>n.addEventListener('click',()=>{document.querySelectorAll('#arch .node').forEach(x=>x.classList.remove('sel'));n.classList.add('sel');const [t,d]=ARCH[n.dataset.k];$('#archInfo').innerHTML=`<b>${t}</b><br>${d}`}));
+
+/* ---------- 2. 連線模式 ---------- */
+const MODES=[
+ {k:'local',n:'本機 localhost',mic:['ok','可以（localhost 視為安全）'],net:'只有主機自己',acct:'不需要',lat:'最低',use:'老師備課、自己測試',cmd:'雙擊 本機測試啟動.bat\n（.\\start_classroom.ps1 -Mode local）'},
+ {k:'lanhttp',n:'區網 HTTP',mic:['no','不行：手機會封鎖麥克風'],net:'同一個 Wi-Fi',acct:'不需要',lat:'低',use:'❌ 不建議（只能看不能說）',cmd:'（舊版預設，課堂版已改掉）'},
+ {k:'lanhttps',n:'區網 自簽 HTTPS',mic:['mid','可以，但需先按「進階→繼續前往」；部分 iPhone 的 WSS 可能仍被擋'],net:'同一個 Wi-Fi，且 Wi-Fi 不能開「用戶端隔離」',acct:'不需要',lat:'低',use:'沒有外網、或教室網路穩定的電腦教室',cmd:'雙擊 區網HTTPS啟動.bat\n（.\\start_classroom.ps1 -Mode lan）'},
+ {k:'tunnel',n:'Cloudflare Tunnel ⭐',mic:['ok','可以（正式憑證，無警告）'],net:'任何網路（4G/5G、校園 Wi-Fi）',acct:'不需要（Quick Tunnel）',lat:'中（多繞一趟 Cloudflare）',use:'⭐ 課堂推薦：最少設定、最少卡關',cmd:'雙擊 一鍵安裝並啟動.bat\n（cloudflared 會自動下載到 tools 資料夾）'},
+ {k:'ngrok',n:'ngrok',mic:['ok','可以（正式憑證）'],net:'任何網路',acct:'需要免費帳號 + authtoken',lat:'中',use:'已習慣 ngrok 的人；免費版第一次會出現提示頁',cmd:'ngrok config add-authtoken <TOKEN>\n.\\start_classroom.ps1 -Mode ngrok'},
+ {k:'hf',n:'Hugging Face Space',mic:['ok','可以'],net:'任何網路',acct:'需要 HF 帳號',lat:'看雲端硬體（免費 CPU 很慢）',use:'不想開主機、要長期公開展示（TalkMeta AI Cloud 版）',cmd:'見 TalkMeta AI Cloud 的 HUGGINGFACE_ZERO_DEPLOY_GUIDE.md'}];
+function renderMode(k){const m=MODES.find(x=>x.k===k);document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+ $('#modeTable').innerHTML=`<tr><th>手機能開麥克風嗎？</th><td class="${m.mic[0]}"><b>${m.mic[1]}</b></td></tr><tr><th>學生要在哪裡？</th><td>${m.net}</td></tr><tr><th>需要帳號？</th><td>${m.acct}</td></tr><tr><th>延遲</th><td>${m.lat}</td></tr><tr><th>適合情境</th><td>${m.use}</td></tr><tr><th>啟動指令</th><td><pre>${esc(m.cmd)}</pre></td></tr>`;addCopy($('#modeTable'))}
+$('#modes').innerHTML=MODES.map(m=>`<button data-k="${m.k}">${m.n}</button>`).join('');
+$('#modes').onclick=e=>{if(e.target.dataset.k)renderMode(e.target.dataset.k)};renderMode('tunnel');
+
+/* ---------- 3. QR ---------- */
+let qrLib=null;
+function loadQrLib(){return new Promise(res=>{if(window.qrcode)return res(window.qrcode);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=()=>res(window.qrcode);s.onerror=()=>res(null);document.head.appendChild(s)})}
+async function drawQR(){const u=$('#qrIn').value.trim();if(!u)return;
+ const secure=/^https:/.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)/.test(u),lan=/\/\/(10|172|192)\./.test(u);
+ $('#qrMeta').innerHTML=`長度 <b>${u.length}</b> 字元 · ${secure?'<span class="ok">HTTPS ✓ 可開麥克風</span>':'<span class="no">HTTP ✗ 手機會封鎖麥克風</span>'}${lan?' · <span class="mid">區網：需同一個 Wi-Fi</span>':''}`;
+ if(!qrLib)qrLib=await loadQrLib();
+ if(qrLib){const q=qrLib(0,'M');q.addData(u);q.make();const n=q.getModuleCount();$('#qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});$('#qrMeta').innerHTML+=` · 格子 <b>${n}×${n}</b>（版本 ${(n-17)/4}）`}
+ else{ $('#qrBox').innerHTML=`<img alt="QR" src="/qr.svg?url=${encodeURIComponent(u)}" onerror="this.parentNode.innerHTML='（離線無法產生 QR，請連上網路）'">` }}
+$('#qrIn').addEventListener('input',drawQR);document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{$('#qrIn').value=b.dataset.u;drawQR()});
+try{if(!/^(file:|about:)/.test(location.protocol)&&location.host)$('#qrIn').value=location.origin+'/'}catch(e){}
+drawQR();
+
+/* ---------- 4. 旅程 ---------- */
+const J=[
+ ['🎙','VAD 偵測','手機','你開口說話，前端 VAD 偵測到音量超過門檻開始錄音；安靜超過 <code>Silence Duration</code>（例如 800ms）就判定「說完了」。','錄到的聲音：16 kHz、單聲道、16-bit 整數（約 1 秒 = 32 KB）'],
+ ['📦','打包送出','手機 → 主機','把 PCM 位元組轉成 Base64 字串，包在 JSON 裡透過 WebSocket 送出。','{"audio_segment": "AAD+/wIA...（Base64）"}'],
+ ['🎟','排隊領號','主機','主機的 ClassroomManager 先替你排隊；拿到推理名額才開始。等待時手機會收到：','{"type": "queue", "position": 3, "message": "排隊中：前面還有 2 位同學"}'],
+ ['👂','Whisper 聽寫','主機','Whisper 把聲音轉成文字，並立刻回傳給你的手機顯示。','{"type": "transcription", "text": "你好，今天天氣如何？"}'],
+ ['🧠','Qwen 思考','主機','LLM 讀入「角色設定 + 你最近 3 輪對話 + 新問題」，以串流方式逐字產生回答；湊到第一個句號就先交給 TTS。','system: 你是甜美家教潔西卡…\nuser: 你好，今天天氣如何？\nassistant: 嗨！我看不到窗外，但希望你今天心情晴朗～'],
+ ['👄','Kokoro 發聲','主機','把句子轉成 24 kHz 語音，並計算每個字何時開始、何時結束（毫秒）。','word_timings: [{"word":"嗨","start_time":0,"end_time":310}, {"word":"我","start_time":420,...}]'],
+ ['📡','推回手機','主機 → 手機','語音（Base64）＋時間戳一起推回；長回答會分好幾段（chunk）陸續送達。','{"type":"audio_response","audio":"...","text":"嗨！我看不到窗外…","sample_rate":24000,"word_timings":[...]}'],
+ ['🧍','人物開口','手機','Web Audio 播放聲音，TalkingHead 依時間戳切換嘴型（viseme），看起來就像 AI 人物在說話。全部送完後收到 <code>{"audio_complete": true}</code>。','播放中 → 嘴型同步 → 待機動畫']];
+let ji=0,jt=null;
+function renderJ(){ $('#journey').innerHTML=J.map((s,i)=>`<div class="${i<ji?'done':i===ji?'now':''}">${s[0]}<br>${s[1]}</div>`).join('');
+ const s=J[ji];$('#jCard').innerHTML=`<span class="tag">第 ${ji+1} 站 · ${s[2]}</span><h3>${s[0]} ${s[1]}</h3><p>${s[3]}</p><pre>${esc(s[4])}</pre>`;addCopy($('#jCard'));
+ $('#jPrev').disabled=ji===0;$('#jNext').disabled=ji===J.length-1}
+$('#jPrev').onclick=()=>{ji=Math.max(0,ji-1);renderJ()};$('#jNext').onclick=()=>{ji=Math.min(J.length-1,ji+1);renderJ()};
+$('#jAuto').onclick=()=>{if(jt){clearInterval(jt);jt=null;$('#jAuto').textContent='▶ 自動播放';return}ji=0;renderJ();$('#jAuto').textContent='⏸ 暫停';jt=setInterval(()=>{if(ji>=J.length-1){clearInterval(jt);jt=null;$('#jAuto').textContent='▶ 自動播放';return}ji++;renderJ()},2600)};
+renderJ();
+
+/* ---------- 5. 排隊試算 (M/M/c, Erlang C) ---------- */
+function fact(n){let f=1;for(let i=2;i<=n;i++)f*=i;return f}
+function calc(){const n=+$('#r-n').value,r=+$('#r-r').value,S=+$('#r-s').value,c=+$('#r-c').value;
+ $('#o-n').textContent=n+' 人';$('#o-r').textContent=r.toFixed(1)+' 句';$('#o-s').textContent=S+' 秒';$('#o-c').textContent=c;
+ const lam=n*r/60, a=lam*S, rho=a/c;
+ $('#k-rho').textContent=Math.round(rho*100)+'%';
+ let msg,Wq;
+ if(rho>=1){Wq=Infinity;$('#k-wq').textContent='∞';$('#k-w').textContent='∞';
+   const need=Math.ceil(a+0.01);msg=`<b class="no">⚠️ 超載！</b> 每秒湧入的工作量超過主機能處理的量，隊伍會越排越長。至少要把同時推理數提高到 <b>${need}</b>（需要 GPU），或請同學輪流、說短一點。`}
+ else{let sum=0;for(let k=0;k<c;k++)sum+=Math.pow(a,k)/fact(k);const top=Math.pow(a,c)/fact(c)/(1-rho);const C=top/(sum+top);Wq=C*S/(c-a);
+   $('#k-wq').textContent=Wq.toFixed(1);$('#k-w').textContent=(Wq+S).toFixed(1)+'s';
+   msg=rho<0.6?'<b class="ok">✅ 很順暢。</b>大多數人幾乎不用等。':rho<0.85?'<b class="mid">🟡 尚可。</b>尖峰時會等一下，建議提醒同學一句話說完再等回應。':'<b class="no">🟠 接近滿載。</b>平均等待會急遽變長（排隊理論的「曲棍球桿效應」）。'}
+ $('#k-msg').innerHTML=msg;
+ const busy=Math.min(c,Math.round(a)),wait=rho>=1?Math.min(n-busy,40):Math.min(Math.round(lam*Wq),40);
+ $('#queueViz').innerHTML='<span class="srv"></span>'.repeat(busy)+'<span class="wait"></span>'.repeat(wait)+'<span></span>'.repeat(Math.max(0,Math.min(n,60)-busy-wait))}
+['n','r','s','c'].forEach(k=>$('#r-'+k).addEventListener('input',calc));calc();
+
+/* ---------- 6. 步驟 ---------- */
+const STEPS=[
+ ['取得專案資料夾','把 TalkMateAI_Classroom 資料夾複製到電腦（路徑可以有中文）。不需要先安裝 Python 或 Node.js：網頁已預先打包好，Python 會由腳本自動下載。',''],
+ ['雙擊「一鍵安裝並啟動.bat」','第一次會自動：安裝 uv → 下載 Python 3.10 → 建立虛擬環境 → 依有無 NVIDIA 顯示卡安裝 CPU/GPU 版 PyTorch → 安裝套件 → 下載 cloudflared → 預先下載 AI 模型（約 3.5 GB）。約 10–30 分鐘，請保持網路連線。','一鍵安裝並啟動.bat\n（等同於 PowerShell：.\\start_classroom.ps1 -Mode tunnel）'],
+ ['等待模型載入','看到「課堂模式就緒」後，瀏覽器會自動開啟老師儀表板 /host。之後每次上課再雙擊同一個檔案就好，不會重裝。','http://127.0.0.1:8000/host'],
+ ['確認 QR Code 是 HTTPS','儀表板徽章要顯示「HTTPS ✓」。若只看到區網 HTTP，代表通道還沒建立，等幾秒會自動更新。',''],
+ ['自己先用手機測一次','關掉 Wi-Fi 用 4G 掃碼 → 輸入暱稱 → 允許麥克風 → 戴耳機說「你好」。儀表板上應出現你的暱稱。',''],
+ ['投影 QR Code 讓全班加入','提醒同學：用相機或 Chrome/Safari 掃碼，不要從 LINE 點連結；戴耳機；一次說一句話。',''],
+ ['沒有外網時：區網模式','雙擊「區網HTTPS啟動.bat」，手機需和主機在同一個 Wi-Fi，第一次要按「進階 → 繼續前往」。',''],
+ ['（選做）調整效能或重裝','GPU 主機可提高同時推理數；環境壞掉時加 -Install 重新安裝；強制裝 CPU 版用 setup_env.ps1 -Cpu。','.\\start_classroom.ps1 -Mode tunnel -MaxConcurrent 2\n.\\start_classroom.ps1 -Install\n.\\setup_env.ps1 -Cpu']];
+let done=store.get('tm_learn_steps',[]);
+function renderSteps(){ $('#steps').innerHTML=STEPS.map((s,i)=>`<div class="step ${done.includes(i)?'done':''}"><input type="checkbox" data-i="${i}" ${done.includes(i)?'checked':''}><div><h3>步驟 ${i+1}　${s[0]}</h3><div>${s[1]}</div>${s[2]?`<pre>${esc(s[2])}</pre>`:''}</div></div>`).join('');addCopy($('#steps'));
+ $('#progTxt').textContent=`${done.length} / ${STEPS.length}`;$('#progBar').style.width=(done.length/STEPS.length*100)+'%'}
+$('#steps').addEventListener('change',e=>{const i=+e.target.dataset.i;done=e.target.checked?[...new Set([...done,i])]:done.filter(x=>x!==i);store.set('tm_learn_steps',done);renderSteps()});renderSteps();
+
+/* ---------- 7. 除錯 ---------- */
+const SYM=[
+ ['手機開網頁後，麥克風按鈕沒反應 / 跳出權限錯誤','網址是 <code>http://</code>，不是安全來源；或在 LINE / FB 內建瀏覽器中開啟。','改掃儀表板上標示 <b>HTTPS ✓</b> 的 QR Code；LINE 中請按「⋯ → 以預設瀏覽器開啟」。'],
+ ['區網模式：手機完全連不上（轉圈到逾時）','① 手機和主機不在同一個網段；② 校園/公共 Wi-Fi 開了「用戶端隔離（AP Isolation）」，裝置之間互相看不到；③ Windows 防火牆擋住 8000 埠。','先用手機開 <code>https://主機IP:8000/healthz</code> 測試。不通就改用 <b>Tunnel 模式</b>（最快解法），或以系統管理員身分執行腳本開防火牆。'],
+ ['區網 HTTPS：網頁打得開，但一直顯示斷線','iPhone Safari 對自簽憑證的 WebSocket（wss）較嚴格，網頁接受了但 WebSocket 仍被拒。','改用 Tunnel 模式；或 iPhone 同學改用另一位同學的 Android 手機示範。'],
+ ['AI 一直自言自語、後端出現「> 30 seconds」','沒戴耳機，喇叭播出的 AI 聲音被麥克風錄進去，形成回音迴圈。','<b>一律戴耳機</b>；在網頁 Detection Settings 把 Silence Duration 調到 800ms。'],
+ ['畫面顯示「排隊中：前面還有 15 位」','主機一次只能處理 MAX_CONCURRENT 位，全班同時說話時需要排隊。','用第 5 單元試算；請同學輪流發言、問短問題；GPU 主機可加 <code>-MaxConcurrent 2</code>；或設定 <code>MAX_NEW_TOKENS=80</code> 讓回答更短。'],
+ ['老師儀表板一直顯示區網 HTTP，沒出現 trycloudflare 網址','tools\\cloudflared.exe 下載失敗（防毒軟體攔截），或校園網路擋了 Cloudflare 通道。','確認 <code>tools\\cloudflared.exe</code> 存在（不在就再雙擊「僅安裝環境.bat」）；查看 <code>logs\\tunnel.log</code>；必要時改用手機熱點或 <code>-Mode ngrok</code>。'],
+ ['一鍵安裝卡住或失敗','網路中斷、防毒軟體攔截 uv 或 cloudflared，或磁碟空間不足（需約 8 GB）。','保持網路後再雙擊「僅安裝環境.bat」（會從中斷處繼續）；仍失敗就在 PowerShell 執行 <code>.\\start_classroom.ps1 -Install</code> 完整重裝，並把紅字錯誤截圖。'],
+ ['啟動失敗：[Errno 10048] bind on address','8000 埠被上一次沒關乾淨的程式佔用。','腳本會自動清除；手動指令：<code>Stop-Process -Id (Get-NetTCPConnection -LocalPort 8000).OwningProcess -Force</code>'],
+ ['兩個同學的對話內容混在一起','使用了舊版程式（全班共用 test-client）或舊的前端快取。','確認已重新打包前端（<code>-Build</code>），手機按重新整理；新版每支手機有自己的 <code>stu-xxxx</code> ID。'],
+ ['問 AI「你看到什麼？」它答不出來','課堂版使用的 Qwen2.5 是<b>純文字</b>模型，看不到影像；鏡頭畫面只是送到主機，並沒有被理解。','這是正確行為！要真正「看見」需要多模態模型（例如 Cloud 版的 SmolVLM2），可作為延伸挑戰。']];
+$('#syms').innerHTML=SYM.map((s,i)=>`<button data-i="${i}">${s[0]}</button>`).join('');
+$('#syms').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#syms button').forEach(x=>x.classList.toggle('on',x===b));const s=SYM[+b.dataset.i];$('#symCard').innerHTML=`<h3 style="margin-top:0">${s[0]}</h3><p><b>原因：</b>${s[1]}</p><p><b>對策：</b>${s[2]}</p>`};
+
+/* ---------- 8. 測驗 ---------- */
+const QZ=[
+ ['為什麼學生用 http://192.168.1.23:8000 開網頁，無法和 AI 人物說話？',['因為區網速度太慢','因為瀏覽器只在安全來源（HTTPS 或 localhost）才允許使用麥克風','因為 QR Code 太小','因為主機沒有 GPU'],1,'getUserMedia() 需要 Secure Context，http 的區網 IP 不算安全來源。'],
+ ['在這個專案中，「聽懂學生說了什麼」的模型是哪一個？',['Kokoro','Qwen2.5','Whisper','TalkingHead'],2,'Whisper 負責語音轉文字（STT）；Qwen 負責思考、Kokoro 負責說話、TalkingHead 負責畫人物。'],
+ ['為什麼網頁與主機之間使用 WebSocket，而不是一般的 HTTP 請求？',['WebSocket 比較安全','需要一條持續開著的雙向通道，讓主機隨時推送語音片段','HTTP 不支援中文','WebSocket 不需要網路'],1,'語音回答會分段陸續送達，主機需要主動推送，WebSocket 的長連線最合適。'],
+ ['舊版程式讓全班連到同一個 /ws/test-client，最可能發生什麼事？',['速度變快','每個人的連線與對話記憶互相覆蓋、串台','QR Code 失效','模型下載失敗'],1,'課堂版改成每支手機一個 stu-xxxx ID，主機為每位學生保存獨立 session。'],
+ ['CPU 主機處理一句話 8 秒、同時推理 1 位，全班 30 人每人每分鐘說 1 句，會怎樣？',['幾乎不用等','忙碌率 400%，隊伍會越排越長','忙碌率 40%','主機會自動變快'],1,'工作量 = 30/60 × 8 = 4，除以 1 個名額 = 400%，遠超過 100%，必須輪流或換 GPU。'],
+ ['使用 Cloudflare Quick Tunnel 的主要好處是？',['不用安裝任何東西','自動取得正式 HTTPS 網址，學生用任何網路都能連','模型會跑在 Cloudflare 上','可以不用開主機'],1,'通道只負責轉送；AI 仍在老師主機上運算，所以主機必須開著。']];
+let ans=store.get('tm_learn_quiz',{});
+function renderQuiz(){ $('#quiz').innerHTML=QZ.map((q,i)=>`<div class="q card"><b>Q${i+1}. ${q[0]}</b><div class="opts">${q[1].map((o,j)=>{let c='';if(ans[i]!==undefined){if(j===q[2])c='right';else if(j===ans[i])c='wrong'}return `<button data-q="${i}" data-o="${j}" class="${c}">${String.fromCharCode(65+j)}. ${o}</button>`}).join('')}</div><div class="why" style="display:${ans[i]!==undefined?'block':'none'}">💡 ${q[3]}</div></div>`).join('');
+ const n=Object.keys(ans).length,ok=Object.entries(ans).filter(([i,a])=>QZ[i][2]===a).length;
+ $('#score').innerHTML=n?`已作答 ${n}/${QZ.length}，答對 ${ok} 題。${n===QZ.length?' <button class="btn ghost" id="qReset">重新作答</button>':''}`:'';
+ const r=$('#qReset');if(r)r.onclick=()=>{ans={};store.set('tm_learn_quiz',ans);renderQuiz()}}
+$('#quiz').onclick=e=>{const b=e.target.closest('button[data-q]');if(!b)return;const i=+b.dataset.q;if(ans[i]!==undefined)return;ans[i]=+b.dataset.o;store.set('tm_learn_quiz',ans);renderQuiz()};renderQuiz();
+
+/* ---------- 目錄高亮 ---------- */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)document.querySelectorAll('#toc a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('main section').forEach(s=>io.observe(s));
+addCopy();
+</script>
+</body>
+</html>

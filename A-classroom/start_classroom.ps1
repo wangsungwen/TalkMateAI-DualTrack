@@ -58,16 +58,20 @@ if ($Build -or -not (Test-Path (Join-Path $Client "out\index.html"))) {
 }
 Set-Location $Server
 
-# ---------- 3. 清掉佔用埠號的舊程序 ----------
+# ---------- 3. 檢查埠號 ----------
 $old = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-if ($old) { Stop-Process -Id $old.OwningProcess -Force -ErrorAction SilentlyContinue; Say "🧹 已關閉佔用 $Port 的舊程序" }
+if ($old) {
+    Say "連接埠 $Port 使用中，請先停止原服務或使用 -Port 指定其他埠號。" Red
+    exit 1
+}
 
 # ---------- 4. 依模式準備連線方式 ----------
 $env:SERVER_PORT = "$Port"
 $env:MAX_CONCURRENT = "$MaxConcurrent"
 $env:MAX_STUDENTS = "$MaxStudents"
 $env:SERVER_SCHEME = "http"
-$uvArgs = @("-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "$Port")
+$bindAddress = if ($Mode -eq "local") { "127.0.0.1" } else { "0.0.0.0" }
+$uvArgs = @("-m", "uvicorn", "main:app", "--host", $bindAddress, "--port", "$Port")
 $helper = $null
 
 switch ($Mode) {

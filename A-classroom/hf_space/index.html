@@ -100,6 +100,22 @@ input[type=range]{width:100%;accent-color:var(--teal)}
 .q .why{font-size:14px;color:#3b3f45;margin-top:6px;display:none}
 footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:18px}
 @media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.qrcard{grid-template-columns:1fr!important}aside nav a{font-size:13px;padding:5px 8px}aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}aside nav{display:flex;flex-wrap:wrap}.grid2,.grid3,.kpi{grid-template-columns:1fr}.journey{grid-template-columns:repeat(4,1fr)}}
+.launch{margin-bottom:44px;overflow-wrap:anywhere}
+.launch h1{font-size:34px}
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.path{--accent:var(--teal);background:var(--card);padding:20px;border-radius:8px;border:1px solid var(--line);border-top:4px solid var(--accent)}
+.path:last-child{--accent:var(--blue)}
+.path h2{font-size:23px;margin:0;color:var(--accent)}
+.path p{margin:6px 0 16px}
+.zip{display:block;padding:10px;background:var(--accent);text-align:center;color:white;text-decoration:none;font-weight:700;border-radius:6px}
+.zip:hover{filter:brightness(.88)}
+.path summary{cursor:pointer;color:var(--accent);font-weight:bold;padding-top:14px}
+.path ol{padding-left:22px;margin-bottom:0}
+.path li+li{margin-top:12px}
+.path code{white-space:normal}
+.launch small{display:block;margin-top:14px;font-size:14px}
+@media(max-width:960px){.paths{grid-template-columns:1fr}}
+@media(max-width:860px){aside{padding:12px 18px}aside .brand br,aside .by,aside .prog{display:none}aside nav{flex-wrap:nowrap;overflow:auto}aside nav a{flex:none;white-space:nowrap}main{padding-top:22px}.launch h1{font-size:26px}}
 </style>
 </head>
 <body>
@@ -108,6 +124,7 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding
   <div class="brand">TalkMate<em>AI</em><br>課堂互動平台</div>
   <div class="by">人工智能導論 · 王頌文</div>
   <nav id="toc">
+    <a href="#start">下載與操作教學</a>
     <a href="#s1"><b>1</b>全貌：發生了什麼事</a>
     <a href="#s2"><b>2</b>連線原理：QR → HTTPS → WebSocket</a>
     <a href="#s3"><b>3</b>QR Code 小實驗</a>
@@ -121,10 +138,49 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding
 </aside>
 
 <main>
+<div class="launch" id="start">
+  <h1>TalkMateAI 課堂實作</h1>
+  <p>只想加入老師的課堂？用手機相機掃描老師投影的 QR Code，免下載。要用自己的 Windows 電腦執行 AI，請選下方版本。</p>
+  <div class="paths">
+    <article class="path" id="teacher">
+      <h2>老師分享版</h2>
+      <p>一台電腦帶全班，學生用手機排隊對話。</p>
+      <a class="zip" href="https://github.com/wangsungwen/TalkMateAI-DualTrack/releases/download/classroom-v1.0.0/TalkMateAI-Teacher.zip" target="_blank" rel="noopener">下載老師版 ZIP</a>
+      <details><summary>老師操作教學：從安裝到全班掃碼</summary>
+      <ol>
+        <li><b>課前一天：</b>建議使用 16 GB 以上記憶體的電腦。對 ZIP 按右鍵選「解壓縮全部」，把 TalkMateAI-Teacher 資料夾放在 C:\TalkMateAI 下。請勿直接在 ZIP 內執行。</li>
+        <li><b>預先安裝：</b>雙擊「僅安裝環境.bat」，保持網路連線，等安裝完成。請先確認學校允許使用公開通道。</li>
+        <li><b>上課啟動：</b>雙擊「一鍵安裝並啟動.bat」，保留命令視窗。等待模型載入，若未自動開啟，請在老師電腦輸入 <code>http://127.0.0.1:8000/host</code>。</li>
+        <li><b>先試再分享：</b>等儀表板出現 HTTPS 通道網址，先用自己的手機掃碼測試。投影當次的學生 QR Code，不分享 /host 或本教材網址。</li>
+        <li><b>學生加入：</b>用 Safari 或 Chrome 開啟，輸入暱稱、允許麥克風、戴耳機。請先讓 3 位同學問「請用一句話介紹自己」，確認聽到回覆並看到嘴型，再按排隊人數分批加入。</li>
+        <li><b>課堂任務：</b>請 AI 記住一個虛構暱稱，再追問「我叫什麼？」比較各組答案與等待時間。老師在儀表板查看在線人數和回應時間。</li>
+        <li><b>連不上：</b>確認通道網址以 https:// 開頭，查看 logs\tunnel.log。若校網不允許通道，改用「本機測試啟動.bat」搭配投影示範，瀏覽器開啟 <code>http://127.0.0.1:8000/</code>。</li>
+        <li><b>下課：</b>在命令視窗按 Ctrl+C，確認服務與通道已停止。下次重新啟動後以新 QR Code 為準。</li>
+      </ol></details>
+    </article>
+    <article class="path" id="student">
+      <h2>學生單機版</h2>
+      <p>在自己的電腦執行 AI，可選用手機對話。</p>
+      <a class="zip" href="https://github.com/wangsungwen/TalkMateAI-DualTrack/releases/download/classroom-v1.0.0/TalkMateAI-Student.zip" target="_blank" rel="noopener">下載學生版 ZIP</a>
+      <details><summary>學生操作教學：從單機到手機對話</summary>
+      <ol>
+        <li><b>解壓縮：</b>對 ZIP 按右鍵選「解壓縮全部」，將 TalkMateAI-Student 放在 C:\TalkMateAI 下。打開資料夾，接上耳機與麥克風。</li>
+        <li><b>只用電腦：</b>建議記憶體 16 GB。雙擊「只在電腦上測試.bat」，首次會自動安裝。保留命令視窗，等模型就緒，在電腦用 Chrome 或 Edge 開啟 <code>http://127.0.0.1:8000/</code>，不必掃碼。</li>
+        <li><b>8 GB 輕量單機：</b>改為雙擊「只在電腦上測試_輕量版.bat」，開啟上一步的網址。這兩種單機模式若跳出手機連線頁，可忽略 QR Code。</li>
+        <li><b>測試對話：</b>允許麥克風，說「請當我的英文老師，用英文問我一個簡單問題」。停頓等回覆，觀察語音與人物嘴型，再用英文回答。</li>
+        <li><b>改用手機（選做）：</b>先按 Ctrl+C 停止單機服務。雙擊「啟動我的AI伴侶.bat」或 8 GB 用「啟動我的AI伴侶_輕量版.bat」。在電腦開啟 <code>http://127.0.0.1:8000/me</code>，掃描自己的 HTTPS QR Code，在手機瀏覽器輸入暱稱並允許麥克風。</li>
+        <li><b>排除問題：</b>沒聲音先檢查網站麥克風權限與耳機輸出。安裝中斷可重跑「僅安裝環境.bat」或「僅安裝環境_輕量版.bat」。若仍失敗，截取錯誤訊息給老師，隱去個資與網址。</li>
+        <li><b>繳交成果：</b>記錄角色提示詞、兩輪問答與回應秒數，寫下一項改善。按 Ctrl+C 停止服務，確認通道關閉，下次雙擊同一個啟動檔即可。</li>
+      </ol></details>
+    </article>
+  </div>
+  <small>Windows 10 / 11 · 建議預留 15 GB。ZIP 已含網頁，免另裝 Node.js。首次連網下載 Python 環境與模型，請預留至少 30 分鐘。啟動前請先關閉使用 8000 埠的其他服務。</small>
+  <small>手機模式會建立公開的臨時通道，語音經第三方通道傳輸。請勿公開轉傳 QR Code 或輸入個資。<a href="#s7">除錯診所</a> · <a href="https://github.com/wangsungwen/TalkMateAI-DualTrack/releases/tag/classroom-v1.0.0" target="_blank" rel="noopener">版本與備用下載</a></small>
+</div>
 <!-- ───────────── 1 ───────────── -->
 <section id="s1">
   <div class="eyebrow">Unit 1 · Big Picture</div>
-  <h1>掃一下 QR Code，就能和老師電腦裡的 AI 人物說話</h1>
+  <h2>掃一下 QR Code，就能和老師電腦裡的 AI 人物說話</h2>
   <p class="lead">你手機上看到的 3D 人物、聽到的聲音，其實都不是在手機上「想」出來的。手機只負責<b>收音、播放、畫人物</b>；真正的 AI（聽懂、思考、說話）全部在講台那台<b>主機</b>上運算。點下面的方塊看看每一塊在做什麼。</p>
   <div class="card">
     <svg id="arch" viewBox="0 0 960 330" role="img" aria-label="系統架構圖">

@@ -84,7 +84,10 @@ input[type=range]{width:100%;accent-color:var(--teal)}
 #queueViz span{width:22px;height:22px;border-radius:5px;background:var(--line)}
 #queueViz span.srv{background:var(--teal)} #queueViz span.wait{background:var(--amber-2)}
 /* 步驟 */
-.step{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:16px 0;border-bottom:1px dashed var(--line)}
+.step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
+#modeTable{table-layout:fixed;width:100%;overflow-wrap:anywhere}
+#modeTable th{width:32%}
+#modeTable pre,.step pre{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:36px}
 .step input{width:22px;height:22px;accent-color:var(--teal);margin-top:4px}
 .step.done h3{text-decoration:line-through;color:var(--mute)}
 .step h3{margin:0 0 4px}

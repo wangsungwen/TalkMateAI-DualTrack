@@ -78,20 +78,24 @@ if ($gpu) {
     else { $idx = "https://download.pytorch.org/whl/cu124"; $tv = "torch==2.6.0" }
     Say "   偵測到顯示卡：$gpu → 安裝 GPU 版（${idx}）"
 } else {
-    $idx = "https://download.pytorch.org/whl/cpu"; $tv = "torch==2.6.0"
+    $idx = "https://download.pytorch.org/whl/cpu"; $tv = "torch==2.6.0+cpu"
     Say "   未偵測到 NVIDIA 顯示卡 → 安裝 CPU 版（檔案較小）"
 }
-Run uv @("pip", "install", "--python", $Py, $tv, "--index-url", $idx)
+# Ignore the development CUDA index in apps/server/pyproject.toml.
+Run uv @("pip", "install", "--no-config", "--python", $Py, $tv, "--index-url", $idx)
 
 # ---------- 5. 其他套件 ----------
 Step 5 "安裝 AI 與伺服器套件"
-Run uv @("pip", "install", "--python", $Py,
+Run uv @("pip", "install", "--no-config", "--python", $Py, $tv,
     "fastapi>=0.115", "uvicorn[standard]>=0.34", "websockets", "numpy<2.3", "pillow",
     "transformers==4.49.0", "accelerate>=1.7", "huggingface_hub",
     "kokoro>=0.9", "misaki[zh]", "soundfile", "jieba", "g2pM", "ordered-set", "pypinyin", "cn2an",
     "qrcode", "cryptography")
 Run $Py @("-c", "import torch, transformers, kokoro, fastapi, qrcode; print('   ✅ 套件匯入成功  torch', torch.__version__, '| CUDA', torch.cuda.is_available())")
 
+if (-not $gpu) {
+    Run $Py @("-c", "import torch; assert torch.version.cuda is None, 'Expected CPU-only PyTorch'")
+}
 # ---------- 6. cloudflared ----------
 Step 6 "準備 Cloudflare Tunnel（cloudflared.exe）"
 $cf = Join-Path $Tools "cloudflared.exe"

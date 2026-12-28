@@ -186,6 +186,36 @@ class KokoroTTSProcessor:
         self.lock = threading.Lock()  # Kokoro pipeline 不是 thread-safe
         logger.info(f"✅ TTS 就緒：Kokoro voice={self.voice}")
 
+    # Chinese Kokoro emits IPA and frame counts instead of English word tokens.
+    _visemes = {
+        ch: shape for shape, chars in {
+            "PP": "pbm", "FF": "fv", "DD": "td", "kk": "kɡgxh",
+            "CH": "ʂɕʈʃʒʐ", "SS": "sz", "nn": "nlŋɲ", "RR": "ɻɹrɚ",
+            "aa": "aɑɐ", "E": "ɛeəɤɜ", "I": "ijɪɨ", "O": "oɔ",
+            "U": "uwyɥʊ", "sil": " ，。！？,.!?:;、"
+        }.items() for ch in chars
+    }
+
+    def _mouth_cues(self, result, duration_ms, offset_ms):
+        # Match KModel.forward: unsupported symbols are dropped, then BOS/EOS added.
+        phones = [c for c in result.phonemes if c in self.pipeline.model.vocab]
+        frames = result.pred_dur.tolist() if result.pred_dur is not None else []
+        if not phones:
+            return
+        if len(frames) != len(phones) + 2:
+            logger.warning("No matching phoneme durations; using approximate spacing")
+            frames = [0, *([1] * len(phones)), 0]
+        scale = duration_ms / sum(frames)
+        cursor = frames[0]
+        for phone, count in zip(phones, frames[1:-1]):
+            start = cursor
+            cursor += count
+            # Tone and aspiration marks take time but have no separate mouth shape.
+            if phone in self._visemes:
+                yield {"word": phone, "viseme": self._visemes[phone],
+                       "start_time": offset_ms + start * scale,
+                       "end_time": offset_ms + cursor * scale}
+
     def _synth(self, text: str):
         if len(text) <= 3:
             text = f"{text}！很高興能和你聊天。"
@@ -199,10 +229,7 @@ class KokoroTTSProcessor:
                 if result.audio is None:
                     continue
                 audio = result.audio.cpu().numpy()
-                for tok in (getattr(result, "tokens", None) or []):
-                    if getattr(tok, "start_ts", None) is not None and getattr(tok, "end_ts", None) is not None:
-                        timings.append({"word": tok.text, "start_time": (tok.start_ts + offset) * 1000,
-                                        "end_time": (tok.end_ts + offset) * 1000})
+                timings.extend(self._mouth_cues(result, len(audio) * 1000 / self.SR, offset * 1000))
                 offset += len(audio) / self.SR
                 audio_segments.append(audio)
         if not audio_segments:
@@ -237,7 +264,7 @@ async def send_speech(ws: WebSocket, text: str, tts: KokoroTTSProcessor, chunk: 
         return
     b64 = base64.b64encode((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes()).decode()
     await send_json(ws, {"type": "audio_response", "audio": b64, "text": text, "word_timings": timings,
-                         "sample_rate": tts.SR, "method": "native_kokoro_timing", "chunk": chunk})
+                         "sample_rate": tts.SR, "method": "kokoro_ipa", "chunk": chunk})
 
 
 async def handle_turn(sess: StudentSession, audio_bytes: bytes):

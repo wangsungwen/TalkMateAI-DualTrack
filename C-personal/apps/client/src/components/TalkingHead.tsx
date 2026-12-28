@@ -140,7 +140,10 @@ const TalkingHead: React.FC<TalkingHeadProps> = ({
           audio: audioItem.buffer,
           words: audioItem.timingData.words,
           wtimes: audioItem.timingData.word_times,
-          wdurations: audioItem.timingData.word_durations
+          wdurations: audioItem.timingData.word_durations,
+          visemes: audioItem.timingData.visemes,
+          vtimes: audioItem.timingData.word_times,
+          vdurations: audioItem.timingData.word_durations
         };
 
         console.log('Using TalkingHead with timing data:', speakData);

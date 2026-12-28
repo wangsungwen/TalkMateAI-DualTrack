@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 
 interface WordTiming {
+  viseme?: string;
   word: string;
   start_time: number;
   end_time: number;
@@ -170,9 +171,12 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({
           } else if (data.audio) {
             let timingData = null;
 
-            if (data.word_timings) {
+            if (data.word_timings?.length) {
               // 轉為 TalkingHead 標準發音對嘴嘴型格式
               timingData = {
+                visemes: data.word_timings.every((wt) => wt.viseme)
+                  ? data.word_timings.map((wt) => wt.viseme)
+                  : undefined,
                 words: data.word_timings.map((wt) => wt.word),
                 word_times: data.word_timings.map((wt) => wt.start_time),
                 word_durations: data.word_timings.map(
